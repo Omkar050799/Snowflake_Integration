@@ -1,0 +1,42 @@
+version: "3.3"
+   
+services:
+
+  redis:
+    image: redis:7
+    container_name: demoprj_redis
+    ports:
+      - "6379:6379"
+
+  demoprj_api_live:
+    build: .
+    network_mode: "host"
+    command: gunicorn demoprj.wsgi:application --name demoprj --workers 2 --bind 127.0.0.1:8005 --log-level info --timeout 1000 --threads 2 
+    #command: python manage.py runserver 127.0.0.1:8005
+    volumes:
+      - .:/code
+    env_file:
+      - .env
+    environment:
+      - DJANGO_SETTINGS_MODULE=demoprj.settings.production
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  demoprj_worker_lve:
+    build: .
+    network_mode: "host"
+    command: celery -A demoprj worker --loglevel=info --concurrency=2
+    volumes:
+      - .:/code
+    environment:
+      - DJANGO_SETTINGS_MODULE=demoprj.settings.production
+      - CELERY_BROKER_URL=redis://127.0.0.1:6379/0
+
+  # demoprj_worker_lve:
+  #   network_mode: "host"
+  #   build:
+  #       context: .
+  #       dockerfile: Dockerfile
+  #   command: "celery -A  demoprj worker --loglevel=info --concurrency=2 -n worker_demoprj  --max-tasks-per-child=20"
+  #   volumes:
+  #       - .:/code
